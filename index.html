@@ -128,6 +128,31 @@
     .err { color: var(--danger); font-size: 13px; }
     .marker-item { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
     .marker-item b { font-weight: 500; }
+    /* ---- 信息卡片 ---- */
+    .info-card {
+      background: #0c1018; border: 1px solid var(--line); border-radius: 12px;
+      padding: 12px; margin: 10px 0 4px; font-size: 13px;
+    }
+    .info-card .info-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .info-card .info-flag { font-size: 30px; line-height: 1; }
+    .info-card .info-title { font-size: 16px; font-weight: 700; }
+    .info-card .info-sub { color: var(--muted); font-size: 11px; }
+    .info-card .info-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-top: 1px dashed rgba(180,210,255,0.08); }
+    .info-card .info-row span:first-child { color: var(--muted); flex: none; }
+    .info-card .info-row span:last-child { text-align: right; word-break: break-all; }
+    .info-card .info-tag {
+      display: inline-block; font-size: 10px; color: #1a1208; background: var(--gold);
+      border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 2px;
+    }
+    /* ---- 城市标注点 ---- */
+    .city { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 4px; transform: translateY(-2px); }
+    .city .city-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #fff; flex: none;
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.22), 0 2px 6px rgba(0,0,0,0.5);
+    }
+    .city.cap .city-dot { background: var(--gold-2); box-shadow: 0 0 0 3px rgba(243,215,160,0.3), 0 2px 6px rgba(0,0,0,0.5); }
+    .city .city-name { font-size: 10px; color: #fff; text-shadow: 0 1px 4px #000, 0 0 8px rgba(0,0,0,0.8); white-space: nowrap; }
+    .city:hover .city-name { color: var(--gold-2); }
     @media (max-width: 1080px) {
       main { grid-template-columns: 1fr; grid-template-rows: 42vh auto auto; }
       aside, .editor { border: 0; border-top: 1px solid var(--line); max-height: 34vh; }
@@ -191,6 +216,7 @@
         </select>
         <button class="chip" id="modeSelect" type="button">选择</button>
         <button class="chip" id="modePin" type="button">钉标记</button>
+        <button class="chip" id="cityToggle" type="button">城市</button>
         <button class="go ghost" id="exportBtn" type="button">导出</button>
         <button class="go ghost" id="importBtn" type="button">导入</button>
         <input id="importFile" type="file" accept="application/json" hidden />
@@ -210,6 +236,7 @@
         <h2 style="margin-top:18px">行政区 <span class="hint" id="regionTitle" style="text-transform:none;letter-spacing:0"></span></h2>
         <div class="bar" style="margin:8px 0 4px">
           <button class="go ghost" id="collapseBtn" type="button" hidden>收起行政区</button>
+          <button class="go ghost" id="collapseCityBtn" type="button" hidden>收起地级市</button>
         </div>
         <p class="hint" id="regionHint" style="margin:8px 0 10px"></p>
         <div class="list" id="regionList"></div>
@@ -227,6 +254,7 @@
       <section class="editor">
         <h2>编辑</h2>
         <p class="hint" id="editHint">点击地球上的国家或行政区，或左侧列表，开始上色和改名。</p>
+        <div class="info-card" id="infoCard" hidden></div>
         <div id="countryEdit" hidden>
           <label>显示名称</label>
           <input type="text" id="editName" />
@@ -238,6 +266,9 @@
           <div class="colors" id="presets"></div>
           <label>备注</label>
           <textarea id="editNote" placeholder="例如：人口、首都、剧情设定、拍摄地点…"></textarea>
+          <div class="bar" style="margin-top:10px">
+            <button class="go ghost" id="expandCitiesBtn" type="button" hidden>展开地级市</button>
+          </div>
         </div>
         <div id="markerEdit" hidden>
           <label>标记标题</label>
@@ -267,11 +298,38 @@
   <script>
     const STORE_KEY = "editable-world-globe-v1";
     const IMG = {
-      political: "https://cdn.jsdelivr.net/npm/three-globe@2.44.1/example/img/earth-dark.jpg",
-      marble: "https://cdn.jsdelivr.net/npm/three-globe@2.44.1/example/img/earth-blue-marble.jpg",
-      night: "https://cdn.jsdelivr.net/npm/three-globe@2.44.1/example/img/earth-night.jpg",
-      stars: "https://cdn.jsdelivr.net/npm/three-globe@2.44.1/example/img/night-sky.png",
+      political: [
+        "https://cdn.jsdelivr.net/npm/three-globe@2.44.1/example/img/earth-dark.jpg",
+        "https://unpkg.com/three-globe@2.44.1/example/img/earth-dark.jpg",
+      ],
+      marble: [
+        "https://cdn.jsdelivr.net/npm/three-globe@2.44.1/example/img/earth-blue-marble.jpg",
+        "https://unpkg.com/three-globe@2.44.1/example/img/earth-blue-marble.jpg",
+      ],
+      night: [
+        "https://cdn.jsdelivr.net/npm/three-globe@2.44.1/example/img/earth-night.jpg",
+        "https://unpkg.com/three-globe@2.44.1/example/img/earth-night.jpg",
+      ],
+      stars: [
+        "https://cdn.jsdelivr.net/npm/three-globe@2.44.1/example/img/night-sky.png",
+        "https://unpkg.com/three-globe@2.44.1/example/img/night-sky.png",
+      ],
+      bump: [
+        "https://cdn.jsdelivr.net/npm/three-globe@2.44.1/example/img/earth-topology.png",
+        "https://unpkg.com/three-globe@2.44.1/example/img/earth-topology.png",
+      ],
     };
+    // 依次探测贴图源，第一个能加载的使用（CDN 抖动时自动切镜像）
+    function withFallback(urls, apply, idx = 0) {
+      if (!urls || idx >= urls.length) return;
+      const img = new Image();
+      img.onload = () => apply(urls[idx]);
+      img.onerror = () => withFallback(urls, apply, idx + 1);
+      img.src = urls[idx];
+    }
+    function applyTexture(globe, key) {
+      if (globe) withFallback(IMG[key], (url) => globe.globeImageUrl(url));
+    }
     const TOPO_URLS = [
       "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json",
       "https://unpkg.com/world-atlas@2.0.2/countries-110m.json",
@@ -466,6 +524,9 @@
       "/static/china-provinces.json",
       "https://cdn.jsdelivr.net/gh/longwosion/geojson-map-china@master/china.json",
     ];
+    const CHINA_CITIES_URLS = ["./china-cities.json", "/static/china-cities.json"];
+    const CITIES_URLS = ["./cities.json", "/static/cities.json"];
+    const COUNTRY_INFO_URLS = ["./country-info.json", "/static/country-info.json"];
     const CN_EN = {
       "北京市": "Beijing", "天津市": "Tianjin", "上海市": "Shanghai", "重庆市": "Chongqing",
       "河北省": "Hebei", "山西省": "Shanxi", "辽宁省": "Liaoning", "吉林省": "Jilin",
@@ -547,10 +608,16 @@
       countries: [],
       provinces: [],
       regions: [],
+      chinaCities: [],
+      cities: [],
+      countryInfo: {},
       expandedKey: null,
+      expandedProvKey: null,
+      citiesOn: false,
       edits: { countries: {}, markers: [] },
       selectedId: null,
       selectedMarkerId: null,
+      selectedCity: null,
       hoverId: null,
       mode: "select",
       view: "globe",
@@ -561,7 +628,13 @@
 
     function isProvince(f) { return !!(f && f.properties && f.properties.kind === "province"); }
     function isRegion(f) { return !!(f && f.properties && f.properties.kind === "region"); }
-    function isSubdiv(f) { return isProvince(f) || isRegion(f); }
+    function isCity(f) { return !!(f && f.properties && f.properties.kind === "city"); }
+    function isSubdiv(f) { return isProvince(f) || isRegion(f) || isCity(f); }
+    function citiesOfProv(f) {
+      const name = f && f.properties && f.properties.name;
+      if (!name) return [];
+      return state.chinaCities.filter((g) => g.properties.prov === name);
+    }
     function expandedCountry() {
       if (state.expandedKey == null) return null;
       return state.countries.find((f) => keyOf(f) === state.expandedKey) || null;
@@ -573,6 +646,7 @@
     }
     function subdivCountryName(f) {
       if (isProvince(f)) return "中国";
+      if (isCity(f)) return "中国 · " + (f.properties.prov || "");
       if (isRegion(f)) {
         const cf = state.countries.find((c) => c.properties.iso_a2 === f.properties.countryA2);
         return cf ? displayName(cf) : "";
@@ -619,7 +693,19 @@
       const out = state.countries.filter((f) =>
         !isChinaWorld(f) && !isTaiwanWorld(f) && !(ef && keyOf(f) === keyOf(ef))
       );
-      if (ef) out.push(...(isChinaWorld(ef) ? state.provinces : regionsOf(ef)));
+      if (ef) {
+        if (isChinaWorld(ef)) {
+          if (state.expandedProvKey) {
+            const prov = state.provinces.find((p) => keyOf(p) === state.expandedProvKey);
+            out.push(...state.provinces.filter((p) => keyOf(p) !== state.expandedProvKey));
+            if (prov) out.push(...citiesOfProv(prov));
+          } else {
+            out.push(...state.provinces);
+          }
+        } else {
+          out.push(...regionsOf(ef));
+        }
+      }
       return out;
     }
     function findCountry(id) {
@@ -721,6 +807,63 @@
       throw lastErr || new Error("无法加载中国省份数据");
     }
 
+    async function loadChinaCities() {
+      let lastErr;
+      for (const url of CHINA_CITIES_URLS) {
+        try {
+          const resp = await fetch(url);
+          if (!resp.ok) throw new Error(resp.statusText);
+          const geo = await resp.json();
+          return (geo.features || []).map((f) => {
+            const p = f.properties || {};
+            return {
+              type: "Feature",
+              id: "city-" + String(p.adcode || p.name),
+              properties: {
+                name: p.name || "未命名",
+                nameEn: p.name || "未命名",
+                kind: "city",
+                prov: p.prov || "",
+                adcode: p.adcode,
+              },
+              geometry: f.geometry,
+            };
+          });
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("无法加载中国地级市数据");
+    }
+
+    async function loadCities() {
+      let lastErr;
+      for (const url of CITIES_URLS) {
+        try {
+          const resp = await fetch(url);
+          if (!resp.ok) throw new Error(resp.statusText);
+          return await resp.json();
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("无法加载城市数据");
+    }
+
+    async function loadCountryInfo() {
+      let lastErr;
+      for (const url of COUNTRY_INFO_URLS) {
+        try {
+          const resp = await fetch(url);
+          if (!resp.ok) throw new Error(resp.statusText);
+          return await resp.json();
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("无法加载国家信息数据");
+    }
+
     function parallelPoints(lat, steps = 180) {
       const pts = [];
       for (let i = 0; i <= steps; i++) pts.push([lat, -180 + (360 * i) / steps]);
@@ -744,6 +887,11 @@
         const c = centroid(f);
         items.push({ id: "__sel__", kind: "label", lat: c.lat, lng: c.lng, title: displayName(f), color: "#f3d7a0" });
       }
+      if (state.citiesOn) {
+        state.cities.forEach((c, i) => {
+          items.push({ id: "city-" + i, kind: "city", lat: c.lat, lng: c.lng, title: c.zh || c.name, city: c });
+        });
+      }
       return items;
     }
 
@@ -752,6 +900,15 @@
       if (d.kind === "label") {
         el.className = "country-float";
         el.textContent = d.title || "";
+        return el;
+      }
+      if (d.kind === "city") {
+        el.className = "city" + (d.city && d.city.capital ? " cap" : "");
+        el.innerHTML = `<span class="city-dot"></span><span class="city-name">${escapeHtml(d.title || "")}</span>`;
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          showCityInfo(d.city);
+        });
         return el;
       }
       if (d.kind === "ocean") {
@@ -791,9 +948,9 @@
     function setupGlobe() {
       const el = $("globe");
       const globe = createGlobe(el)
-        .backgroundImageUrl(IMG.stars)
-        .globeImageUrl(IMG.political)
-        .bumpImageUrl("https://cdn.jsdelivr.net/npm/three-globe@2.44.1/example/img/earth-topology.png")
+        .backgroundImageUrl(IMG.stars[0])
+        .globeImageUrl(IMG.political[0])
+        .bumpImageUrl(IMG.bump[0])
         .atmosphereColor("#9ecbff")
         .atmosphereAltitude(0.18)
         .polygonsData(mapFeatures())
@@ -846,6 +1003,9 @@
       globe.controls().autoRotate = true;
       globe.controls().autoRotateSpeed = 0.45;
       globe.controls().enableDamping = true;
+      withFallback(IMG.stars, (u) => globe.backgroundImageUrl(u));
+      withFallback(IMG.bump, (u) => globe.bumpImageUrl(u));
+      applyTexture(globe, $("texture").value);
       globe.pointOfView({ lat: 25, lng: 105, altitude: 2.15 }, 0);
       state.globe = globe;
       resizeGlobe();
@@ -942,6 +1102,7 @@
           g.append("text").attr("class", "ocean-tag").attr("text-anchor", "middle").attr("y", -4).text(d.title);
           g.append("text").attr("class", "ocean-sub").attr("text-anchor", "middle").attr("y", 14).text(d.sub);
         });
+      svg.append("g").attr("class", "cities");
       svg.append("g").attr("class", "pins");
       refreshFlat();
     }
@@ -969,6 +1130,24 @@
         .each(function (d) {
           d3.select(this).select("circle").attr("fill", d.color || "#e4b56a");
           d3.select(this).select("text").text(d.title || "标记");
+        });
+      const cities = state.citiesOn ? state.cities : [];
+      svg.select(".cities").selectAll("g.citymark").data(cities, (d) => d.name + d.a2)
+        .join((enter) => {
+          const g = enter.append("g").attr("class", "citymark").style("cursor", "pointer");
+          g.append("circle").attr("r", 3).attr("stroke", "rgba(255,255,255,0.7)").attr("stroke-width", 0.6);
+          g.append("text").attr("x", 6).attr("y", 3).attr("fill", "#fff").attr("font-size", 9)
+            .style("text-shadow", "0 1px 3px #000");
+          g.on("click", (event, d) => { event.stopPropagation(); showCityInfo(d); });
+          return g;
+        })
+        .attr("transform", (d) => {
+          const p = projection([d.lng, d.lat]);
+          return p ? `translate(${p[0]},${p[1]})` : "translate(-99,-99)";
+        })
+        .each(function (d) {
+          d3.select(this).select("circle").attr("fill", d.capital ? "#f3d7a0" : "#dfe8ff");
+          d3.select(this).select("text").text(d.zh || d.name);
         });
     }
 
@@ -1025,22 +1204,35 @@
         btn.addEventListener("click", () => selectCountry(btn.dataset.id, true));
       });
       const ef = expandedCountry();
-      const subdivs = ef ? (isChinaWorld(ef) ? state.provinces : regionsOf(ef)) : [];
+      const cityProv = state.expandedProvKey
+        ? state.provinces.find((p) => keyOf(p) === state.expandedProvKey) : null;
+      const subdivs = cityProv ? citiesOfProv(cityProv)
+        : ef ? (isChinaWorld(ef) ? state.provinces : regionsOf(ef)) : [];
       const regionRows = subdivs
         .map((f) => ({ f, id: keyOf(f), name: displayName(f), en: englishName(f) }))
         .filter((x) => !q || x.name.toLowerCase().includes(q) || x.en.toLowerCase().includes(q))
         .sort((a, b) => a.name.localeCompare(b.name, "zh"));
-      $("regionTitle").textContent = ef ? `· ${escapeHtml(displayName(ef))}${isChinaWorld(ef) ? " 省份" : " 行政区"}` : "";
-      $("collapseBtn").hidden = !ef;
-      $("regionHint").textContent = ef
-        ? `${subdivs.length} 个行政区` + (q ? ` · 筛选 ${regionRows.length}` : "")
-        : "点击国家或地图上的国家，展开其行政区。";
-      $("regionList").innerHTML = regionRows.map((x) => `
+      $("regionTitle").textContent = cityProv
+        ? `· ${escapeHtml(displayName(cityProv))} 地级市 / 区县`
+        : ef ? `· ${escapeHtml(displayName(ef))}${isChinaWorld(ef) ? " 省份" : " 行政区"}` : "";
+      $("collapseBtn").hidden = !ef || !!cityProv;
+      $("collapseCityBtn").hidden = !cityProv;
+      $("regionHint").textContent = cityProv
+        ? `${subdivs.length} 个地级市 / 区县` + (q ? ` · 筛选 ${regionRows.length}` : "")
+        : ef
+          ? `${subdivs.length} 个行政区` + (q ? ` · 筛选 ${regionRows.length}` : "") + (isChinaWorld(ef) ? " · 省份再点一次可展开地级市" : "")
+          : "点击国家或地图上的国家，展开其行政区。";
+      $("regionList").innerHTML = regionRows.map((x) => {
+        const n = isProvince(x.f) ? citiesOfProv(x.f).length : 0;
+        const sub = isProvince(x.f)
+          ? x.en + (n ? ` · 含 ${n} 个市/区` : "")
+          : isCity(x.f) ? x.f.properties.prov : x.en;
+        return `
         <button type="button" data-id="${x.id}" class="${x.id === state.selectedId ? "active" : ""}">
           <span class="swatch" style="background:${fillColor(x.f)}"></span>${escapeHtml(x.name)}
-          <br><small>${escapeHtml(x.en)}</small>
-        </button>
-      `).join("");
+          <br><small>${escapeHtml(sub)}</small>
+        </button>`;
+      }).join("");
       $("regionList").querySelectorAll("button").forEach((btn) => {
         btn.addEventListener("click", () => selectCountry(btn.dataset.id, true));
       });
@@ -1057,11 +1249,80 @@
       });
     }
 
+    const REGION_ZH = { Americas: "美洲", Asia: "亚洲", Europe: "欧洲", Africa: "非洲", Oceania: "大洋洲", Antarctic: "南极洲" };
+    function fmtPop(n) {
+      if (!n) return "—";
+      if (n >= 1e8) return (n / 1e8).toFixed(2).replace(/\.?0+$/, "") + " 亿";
+      if (n >= 1e4) return (n / 1e4).toFixed(0) + " 万";
+      return String(n);
+    }
+    function fmtArea(n) {
+      if (!n) return "—";
+      if (n >= 1e4) return (n / 1e4).toFixed(1).replace(/\.0$/, "") + " 万平方公里";
+      return n.toLocaleString() + " 平方公里";
+    }
+    function fmtUtc(tz) {
+      return (tz || "").replace("UTC", "").replace(":00", "");
+    }
+    function renderInfoCard() {
+      const box = $("infoCard");
+      const f = findCountry(state.selectedId);
+      const city = state.selectedCity;
+      if (city) {
+        const info = state.countryInfo[city.a2] || {};
+        const cname = info.zh || "";
+        box.innerHTML = `
+          <div class="info-head">
+            <span class="info-flag">${info.flag || "🏙️"}</span>
+            <div>
+              <div class="info-title">${escapeHtml(city.zh || city.name)}${city.capital ? '<span class="info-tag">首都</span>' : ""}</div>
+              <div class="info-sub">${escapeHtml(city.name)}${cname ? " · " + escapeHtml(cname) : ""}</div>
+            </div>
+          </div>
+          <div class="info-row"><span>人口</span><span>${fmtPop(city.pop)}</span></div>
+          <div class="info-row"><span>经纬度</span><span>${city.lat.toFixed(2)}°, ${city.lng.toFixed(2)}°</span></div>
+          <div class="info-row"><span>时区</span><span>${info.timezones && info.timezones.length ? escapeHtml(fmtUtc(info.timezones[0])) + (info.timezones.length > 1 ? " 等 " + info.timezones.length + " 个" : "") : "—"}</span></div>`;
+        box.hidden = false;
+        return;
+      }
+      const target = f || expandedCountry();
+      if (!target) { box.hidden = true; box.innerHTML = ""; return; }
+      const a2 = isProvince(target) || isCity(target) ? "CN" : isRegion(target) ? target.properties.countryA2 : target.properties.iso_a2;
+      const info = state.countryInfo[a2];
+      if (!info) { box.hidden = true; box.innerHTML = ""; return; }
+      const tzs = info.timezones || [];
+      box.innerHTML = `
+        <div class="info-head">
+          <span class="info-flag">${info.flag || ""}</span>
+          <div>
+            <div class="info-title">${escapeHtml(info.zh || displayName(target))}</div>
+            <div class="info-sub">${escapeHtml(REGION_ZH[info.region] || info.region || "")}${info.subregion ? " · " + escapeHtml(info.subregion) : ""}${isSubdiv(target) ? " · 当前选中：" + escapeHtml(displayName(target)) : ""}</div>
+          </div>
+        </div>
+        <div class="info-row"><span>首都</span><span>${escapeHtml(info.capital || "—")}</span></div>
+        <div class="info-row"><span>人口</span><span>${fmtPop(info.population)}</span></div>
+        <div class="info-row"><span>面积</span><span>${fmtArea(info.area)}</span></div>
+        <div class="info-row"><span>时区</span><span>${tzs.length ? escapeHtml(fmtUtc(tzs[0])) + (tzs.length > 1 ? " 等 " + tzs.length + " 个" : "") : "—"}</span></div>`;
+      box.hidden = false;
+    }
+
+    function showCityInfo(city) {
+      if (!city) return;
+      state.selectedCity = city;
+      $("coords").textContent = `${city.zh || city.name} · ${city.name}${city.capital ? " · 首都" : ""}`;
+      const editor = document.querySelector(".editor");
+      renderEditor();
+      if (isMobile()) setSheet("editor", true);
+      else if (editor) editor.scrollTop = 0;
+    }
+
     function renderEditor() {
       const country = findCountry(state.selectedId);
       const marker = state.edits.markers.find((m) => m.id === state.selectedMarkerId);
       $("countryEdit").hidden = !country;
       $("markerEdit").hidden = !marker;
+      $("expandCitiesBtn").hidden = !(country && isProvince(country) && citiesOfProv(country).length);
+      renderInfoCard();
       if (country) {
         const edit = state.edits.countries[state.selectedId] || {};
         $("editHint").textContent = `正在编辑：${displayName(country)}`;
@@ -1073,6 +1334,8 @@
         $("markerTitle").value = marker.title || "";
         $("markerNote").value = marker.note || "";
         $("markerColor").value = marker.color || "#e4b56a";
+      } else if (state.selectedCity) {
+        $("editHint").textContent = `城市：${state.selectedCity.zh || state.selectedCity.name}`;
       } else {
         $("editHint").textContent = state.mode === "pin"
           ? "点击地球或平面地图上的任意位置，放下一个标记。"
@@ -1089,14 +1352,41 @@
       return Math.max(0.75, Math.min(2.2, Math.sqrt(s) * 5.4));
     }
 
+    function expandProvinceCities(prov, fly) {
+      const cities = citiesOfProv(prov);
+      if (!cities.length) return false;
+      state.expandedProvKey = keyOf(prov);
+      state.selectedId = null;
+      state.selectedMarkerId = null;
+      $("coords").textContent = `${displayName(prov)} · 已展开 ${cities.length} 个地级市 / 区县`;
+      if (fly && state.view === "globe") {
+        const c = centroid(prov);
+        flyTo(c.lat, c.lng, 0.85);
+      }
+      refreshAll();
+      if (isMobile()) setSheet("list", true);
+      return true;
+    }
+
+    function collapseProvinceCities() {
+      state.expandedProvKey = null;
+      refreshAll();
+    }
+
     function selectCountry(id, fly) {
       const f = findCountry(id);
+      if (f && isProvince(f) && state.selectedId === id && !state.expandedProvKey && citiesOfProv(f).length) {
+        // 已选中的省份再点一次 → 展开其地级市
+        expandProvinceCities(f, fly);
+        return;
+      }
       if (f && isSubdiv(f)) {
         state.selectedId = id;
         state.selectedMarkerId = null;
+        state.selectedCity = null;
         if (fly && state.view === "globe") {
           const c = centroid(f);
-          flyTo(c.lat, c.lng, 1.12);
+          flyTo(c.lat, c.lng, isCity(f) ? 0.7 : 1.12);
         }
         refreshAll();
         if (isMobile()) setSheet("editor", true);
@@ -1105,12 +1395,14 @@
       if (f && (isChinaWorld(f) || regionsOf(f).length)) {
         if (state.expandedKey === keyOf(f)) {
           state.expandedKey = null;
+          state.expandedProvKey = null;
           state.selectedId = null;
           state.selectedMarkerId = null;
           $("coords").textContent = "已收起行政区，恢复国家轮廓";
           if (isMobile()) closeSheets();
         } else {
           state.expandedKey = keyOf(f);
+          state.expandedProvKey = null;
           state.selectedId = null;
           state.selectedMarkerId = null;
           const n = isChinaWorld(f) ? state.provinces.length : regionsOf(f).length;
@@ -1126,6 +1418,7 @@
       }
       state.selectedId = id;
       state.selectedMarkerId = null;
+      state.selectedCity = null;
       if (f && fly && state.view === "globe") {
         const c = centroid(f);
         flyTo(c.lat, c.lng, 1.65);
@@ -1137,6 +1430,7 @@
     function selectMarker(id) {
       state.selectedMarkerId = id;
       state.selectedId = null;
+      state.selectedCity = null;
       const m = state.edits.markers.find((x) => x.id === id);
       if (m && state.view === "globe") flyTo(m.lat, m.lng, 1.4);
       refreshAll();
@@ -1273,10 +1567,26 @@
     $("sheetBackdrop").addEventListener("click", closeSheets);
     $("collapseBtn").addEventListener("click", () => {
       state.expandedKey = null;
+      state.expandedProvKey = null;
       state.selectedId = null;
       state.selectedMarkerId = null;
       refreshAll();
       if (isMobile()) closeSheets();
+    });
+    $("collapseCityBtn").addEventListener("click", () => {
+      state.expandedProvKey = null;
+      state.selectedId = null;
+      state.selectedMarkerId = null;
+      refreshAll();
+    });
+    $("expandCitiesBtn").addEventListener("click", () => {
+      const f = findCountry(state.selectedId);
+      if (f && isProvince(f)) expandProvinceCities(f, true);
+    });
+    $("cityToggle").addEventListener("click", () => {
+      state.citiesOn = !state.citiesOn;
+      $("cityToggle").classList.toggle("active", state.citiesOn);
+      refreshAll();
     });
     $("modeSelect").addEventListener("click", () => setMode("select"));
     $("modePin").addEventListener("click", () => setMode("pin"));
@@ -1286,7 +1596,7 @@
       if (state.globe) state.globe.controls().autoRotate = state.spinning;
     });
     $("texture").addEventListener("change", () => {
-      if (state.globe) state.globe.globeImageUrl(IMG[$("texture").value]);
+      applyTexture(state.globe, $("texture").value);
     });
     $("randomColors").addEventListener("click", () => {
       mapFeatures().forEach((f) => {
@@ -1335,6 +1645,7 @@
       if (ev.key === "Escape") {
         state.selectedId = null;
         state.selectedMarkerId = null;
+        state.selectedCity = null;
         refreshAll();
         closeSheets();
       }
@@ -1358,6 +1669,22 @@
         } catch (err) {
           state.regions = [];
           $("error").textContent = "全球行政区数据加载失败：" + (err.message || err);
+        }
+        try {
+          state.chinaCities = await loadChinaCities();
+        } catch (err) {
+          state.chinaCities = [];
+          $("error").textContent = "中国地级市数据加载失败：" + (err.message || err);
+        }
+        try {
+          state.cities = await loadCities();
+        } catch (err) {
+          state.cities = [];
+        }
+        try {
+          state.countryInfo = await loadCountryInfo();
+        } catch (err) {
+          state.countryInfo = {};
         }
         const chinaF = state.countries.find((f) => isChinaWorld(f));
         state.expandedKey = chinaF ? keyOf(chinaF) : null;

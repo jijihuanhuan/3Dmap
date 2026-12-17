@@ -614,6 +614,7 @@
       expandedKey: null,
       expandedProvKey: null,
       citiesOn: false,
+      liveRates: null,
       edits: { countries: {}, markers: [] },
       selectedId: null,
       selectedMarkerId: null,
@@ -1250,6 +1251,33 @@
     }
 
     const REGION_ZH = { Americas: "美洲", Asia: "亚洲", Europe: "欧洲", Africa: "非洲", Oceania: "大洋洲", Antarctic: "南极洲" };
+    let CUR_NAMES = null;
+    try { CUR_NAMES = new Intl.DisplayNames(["zh-CN"], { type: "currency" }); } catch {}
+    function fmtRateVal(n) {
+      if (!n) return "";
+      return String(parseFloat(Number(n).toPrecision(3)));
+    }
+    function currencyText(info) {
+      const cur = info && info.currency;
+      if (!cur || !cur.code) return "—";
+      let zhName = cur.code;
+      try { zhName = (CUR_NAMES && CUR_NAMES.of(cur.code)) || cur.code; } catch {}
+      let rate = info.cnyPerUnit;
+      if (state.liveRates && state.liveRates[cur.code]) rate = 1 / state.liveRates[cur.code];
+      const rateTxt = rate && cur.code !== "CNY" ? ` · 1 ${cur.code} ≈ ${fmtRateVal(rate)} 元` : "";
+      return `${escapeHtml(zhName)} ${cur.code}${cur.symbol ? " " + escapeHtml(cur.symbol) : ""}${rateTxt}`;
+    }
+    async function loadLiveRates() {
+      try {
+        const resp = await fetch("https://open.er-api.com/v6/latest/CNY", { signal: AbortSignal.timeout(5000) });
+        if (!resp.ok) return;
+        const d = await resp.json();
+        if (d && d.rates) {
+          state.liveRates = d.rates;
+          renderInfoCard();
+        }
+      } catch {}
+    }
     function fmtPop(n) {
       if (!n) return "—";
       if (n >= 1e8) return (n / 1e8).toFixed(2).replace(/\.?0+$/, "") + " 亿";
@@ -1302,6 +1330,7 @@
         <div class="info-row"><span>首都</span><span>${escapeHtml(info.capital || "—")}</span></div>
         <div class="info-row"><span>人口</span><span>${fmtPop(info.population)}</span></div>
         <div class="info-row"><span>面积</span><span>${fmtArea(info.area)}</span></div>
+        <div class="info-row"><span>货币</span><span>${currencyText(info)}</span></div>
         <div class="info-row"><span>时区</span><span>${tzs.length ? escapeHtml(fmtUtc(tzs[0])) + (tzs.length > 1 ? " 等 " + tzs.length + " 个" : "") : "—"}</span></div>`;
       box.hidden = false;
     }
@@ -1686,6 +1715,7 @@
         } catch (err) {
           state.countryInfo = {};
         }
+        loadLiveRates();
         const chinaF = state.countries.find((f) => isChinaWorld(f));
         state.expandedKey = chinaF ? keyOf(chinaF) : null;
         setupGlobe();
